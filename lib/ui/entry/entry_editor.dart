@@ -68,6 +68,12 @@ class _EntryEditorState extends ConsumerState<EntryEditor> {
 
   bool get _editing => widget.entry != null;
 
+  /// 지출의 구매처·내역을 한 칸(내역 칸)에 쓰는지. 화면을 여는 순간 정한다.
+  /// 구매처가 있는 예전 기록을 고칠 때는 구매처가 사라지지 않게 두 칸으로 보여준다.
+  late final bool _oneField;
+
+  bool get _combined => _kind == EntryKind.expense && _oneField;
+
   @override
   void initState() {
     super.initState();
@@ -88,6 +94,9 @@ class _EntryEditorState extends ConsumerState<EntryEditor> {
       _date = ref.read(todayProvider);
       _time = TimeOfDay.fromDateTime(ref.read(clockProvider).now());
     }
+    _oneField =
+        ref.read(settingsProvider).combinePlaceAndDescription &&
+        (e == null || e.place.trim().isEmpty);
     // 칸에 들어가거나 나올 때 자동완성 목록을 보이거나 숨긴다.
     for (final f in [_placeFocus, _descriptionFocus, _memoFocus]) {
       f.addListener(() => setState(() {}));
@@ -187,7 +196,11 @@ class _EntryEditorState extends ConsumerState<EntryEditor> {
             time: Value(_timeKey),
             categoryId: Value(_categoryId!),
             amount: Value(amount),
-            place: Value(_kind == EntryKind.expense ? _place.text.trim() : ''),
+            place: Value(
+              _kind == EntryKind.expense && !_oneField
+                  ? _place.text.trim()
+                  : '',
+            ),
             description: Value(_description.text.trim()),
             memo: Value(_memo.text.trim()),
           ),
@@ -390,10 +403,16 @@ class _EntryEditorState extends ConsumerState<EntryEditor> {
     final category = ref.watch(categoryMapProvider).value?[_categoryId];
     final warning = _warning();
     final placeSuggestions = _placePairs();
+    // 한 칸일 때는 예전에 두 칸으로 쓴 기록도 "구매처 내역"으로 붙여서 추천한다.
     final descriptionSuggestions = _suggestions(
       _descriptionFocus,
       _description,
-      (e) => e.description,
+      _combined
+          ? (e) => [
+              e.place.trim(),
+              e.description.trim(),
+            ].where((t) => t.isNotEmpty).join(' ')
+          : (e) => e.description,
     );
     final memoSuggestions = _suggestions(_memoFocus, _memo, (e) => e.memo);
 
@@ -531,7 +550,9 @@ class _EntryEditorState extends ConsumerState<EntryEditor> {
                             textAlign: TextAlign.right,
                             onChanged: (_) => setState(() {}),
                             onSubmitted: (_) =>
-                                (expense ? _placeFocus : _descriptionFocus)
+                                (expense && !_oneField
+                                        ? _placeFocus
+                                        : _descriptionFocus)
                                     .requestFocus(),
                             style: const TextStyle(
                               fontSize: 34,
@@ -588,7 +609,7 @@ class _EntryEditorState extends ConsumerState<EntryEditor> {
                   ),
                 ),
               ],
-              if (expense) ...[
+              if (expense && !_oneField) ...[
                 const SizedBox(height: 16),
                 const _Label('구매처'),
                 _TextBox(
@@ -602,11 +623,15 @@ class _EntryEditorState extends ConsumerState<EntryEditor> {
                 ..._placePairList(placeSuggestions),
               ],
               const SizedBox(height: 16),
-              const _Label('내역'),
+              _Label(_combined ? '구매처 · 내역' : '내역'),
               _TextBox(
                 controller: _description,
                 focusNode: _descriptionFocus,
-                hint: expense ? '예: 라면 (선택)' : '예: 11월 급여 (선택)',
+                hint: _combined
+                    ? '예: 이마트 라면 (선택)'
+                    : expense
+                    ? '예: 라면 (선택)'
+                    : '예: 11월 급여 (선택)',
                 onChanged: () => setState(() {}),
               ),
               ..._suggestionList(

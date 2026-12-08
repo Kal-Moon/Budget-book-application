@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gagyebu/domain/budget.dart';
+import 'package:gagyebu/ui/settings/settings_widgets.dart';
 
 import '../helpers.dart';
 import 'pump.dart';
@@ -229,6 +230,115 @@ void main() {
     expect(tester.widget<TextField>(field('아메리카노')).controller!.text, '아메리카노');
     final memo = tester.widget<TextField>(field('추가로 남기고 싶은 메모 (선택)'));
     expect(memo.focusNode!.hasFocus, isTrue, reason: '메모 칸으로 넘어감');
+  });
+
+  group('구매처·내역 한 칸에 쓰기', () {
+    testWidgets('세부 설정에서 켜면 입력 화면의 두 칸이 한 칸이 된다', (tester) async {
+      await pumpApp(tester);
+      await openTab(tester, '설정');
+      await tap(tester, find.text('세부 설정'));
+      await tap(
+        tester,
+        find.descendant(
+          of: find.ancestor(
+            of: find.text('구매처와 내역을 한 칸에 쓰기'),
+            matching: find.byType(SettingsToggle),
+          ),
+          matching: find.byType(Switch),
+        ),
+      );
+      expect(find.text('구매처와 내역을 한 칸에 쓸게요'), findsOneWidget);
+      await back(tester);
+
+      await openInputTab(tester);
+      expect(find.text('구매처 · 내역'), findsOneWidget);
+      expect(find.text('구매처'), findsNothing);
+      expect(field('예: 이마트 라면 (선택)'), findsOneWidget);
+    });
+
+    testWidgets('한 칸에 쓴 글은 내역으로 저장되고, 홈에서는 제목 줄에 보인다', (tester) async {
+      final db = await pumpApp(
+        tester,
+        settings: {'combinePlaceAndDescription': true},
+      );
+      await openInputTab(tester);
+      await tap(tester, find.text('카테고리를 선택하세요'));
+      await tap(tester, find.text('카페'));
+      await type(tester, field('0'), '4500');
+      await type(tester, field('예: 이마트 라면 (선택)'), ' 스타벅스 아메리카노 ');
+      await tap(tester, find.text('저장'));
+
+      expect(find.text('스타벅스 아메리카노'), findsOneWidget);
+      final rows = await tester.runAsync(() => db.select(db.entries).get());
+      expect(rows!.single.place, '');
+      expect(rows.single.description, '스타벅스 아메리카노');
+    });
+
+    testWidgets('한 칸에서도 예전 기록을 추천한다(두 칸 기록은 붙여서)', (tester) async {
+      await pumpApp(
+        tester,
+        settings: {'combinePlaceAndDescription': true},
+        setup: (db) async {
+          await addEntry(
+            db,
+            date: '2026-11-03',
+            categoryId: 3,
+            amount: 4500,
+            place: '스타벅스',
+            description: '아메리카노',
+          );
+          await addEntry(
+            db,
+            date: '2026-11-04',
+            categoryId: 1,
+            amount: 6900,
+            description: '쿠팡 생수',
+          );
+        },
+      );
+      await openInputTab(tester);
+      await tap(tester, field('예: 이마트 라면 (선택)'));
+      expect(find.text('스타벅스 아메리카노'), findsOneWidget);
+      expect(find.text('쿠팡 생수'), findsOneWidget);
+
+      await tap(tester, find.text('스타벅스 아메리카노'));
+      expect(
+        tester.widget<TextField>(field('스타벅스 아메리카노')).controller!.text,
+        '스타벅스 아메리카노',
+      );
+    });
+
+    testWidgets('수입은 켜져 있어도 내역 칸 그대로다', (tester) async {
+      await pumpApp(tester, settings: {'combinePlaceAndDescription': true});
+      await openInputTab(tester);
+      await tap(tester, find.text('수입'));
+      expect(find.text('내역'), findsOneWidget);
+      expect(find.text('구매처 · 내역'), findsNothing);
+      expect(field('예: 11월 급여 (선택)'), findsOneWidget);
+    });
+
+    testWidgets('구매처가 있는 예전 기록을 고칠 때는 두 칸으로 보여 구매처를 지킨다', (tester) async {
+      final db = await pumpApp(
+        tester,
+        settings: {'combinePlaceAndDescription': true},
+        setup: (db) => addEntry(
+          db,
+          date: '2026-11-07',
+          categoryId: 3,
+          amount: 4500,
+          place: '스타벅스',
+          description: '아메리카노',
+        ),
+      );
+      await tap(tester, find.text('아메리카노'));
+      expect(find.text('구매처'), findsOneWidget);
+      expect(find.text('구매처 · 내역'), findsNothing);
+      await tap(tester, find.text('저장').last);
+
+      final rows = await tester.runAsync(() => db.select(db.entries).get());
+      expect(rows!.single.place, '스타벅스');
+      expect(rows.single.description, '아메리카노');
+    });
   });
 
   testWidgets('카테고리 빠른 추가: 같은 이름은 막고, 새 이름은 추가하고 바로 고른다', (tester) async {

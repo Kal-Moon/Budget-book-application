@@ -68,6 +68,26 @@ class DetailSettingsScreen extends ConsumerWidget {
             ],
           ),
           SettingsSection(
+            title: '입력',
+            children: [
+              SettingsToggle(
+                label: '구매처와 내역을 한 칸에 쓰기',
+                description:
+                    '지출을 입력할 때 구매처와 내역 칸을 하나로 합쳐요. 한 칸에 쓴 글은 내역으로 저장돼요',
+                value: s.combinePlaceAndDescription,
+                onChanged: (v) {
+                  notifier.update(
+                    (s) => s.copyWith(combinePlaceAndDescription: v),
+                  );
+                  showToast(
+                    context,
+                    v ? '구매처와 내역을 한 칸에 쓸게요' : '구매처와 내역을 따로 쓰도록 되돌렸어요',
+                  );
+                },
+              ),
+            ],
+          ),
+          SettingsSection(
             title: '글자 크기',
             children: [
               SettingsChoice<FontSizeOption>(

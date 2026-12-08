@@ -35,6 +35,7 @@ class AppSettings {
     this.monthStartChanges = '',
     this.alignMonthStats = false,
     this.alignYearStats = false,
+    this.combinePlaceAndDescription = false,
   });
 
   final bool onboardingDone;
@@ -63,6 +64,9 @@ class AppSettings {
   /// 분석의 연간 통계를 한 달 시작일에 맞출지(끄면 1.1~12.31).
   final bool alignYearStats;
 
+  /// 지출 입력에서 구매처와 내역을 한 칸에 쓸지. 한 칸에 쓴 글은 내역에 저장한다.
+  final bool combinePlaceAndDescription;
+
   AppSettings copyWith({
     bool? onboardingDone,
     bool? autoCopyBudget,
@@ -79,6 +83,7 @@ class AppSettings {
     String? monthStartChanges,
     bool? alignMonthStats,
     bool? alignYearStats,
+    bool? combinePlaceAndDescription,
   }) => AppSettings(
     onboardingDone: onboardingDone ?? this.onboardingDone,
     autoCopyBudget: autoCopyBudget ?? this.autoCopyBudget,
@@ -96,6 +101,8 @@ class AppSettings {
     monthStartChanges: monthStartChanges ?? this.monthStartChanges,
     alignMonthStats: alignMonthStats ?? this.alignMonthStats,
     alignYearStats: alignYearStats ?? this.alignYearStats,
+    combinePlaceAndDescription:
+        combinePlaceAndDescription ?? this.combinePlaceAndDescription,
   );
 
   Map<String, Object> toJson() => {
@@ -114,6 +121,7 @@ class AppSettings {
     'monthStartChanges': monthStartChanges,
     'alignMonthStats': alignMonthStats,
     'alignYearStats': alignYearStats,
+    'combinePlaceAndDescription': combinePlaceAndDescription,
   };
 
   /// 저장된 값이 없거나 형식이 맞지 않으면 기본값을 쓴다.
@@ -148,6 +156,10 @@ class AppSettings {
       monthStartChanges: pick('monthStartChanges', d.monthStartChanges),
       alignMonthStats: pick('alignMonthStats', d.alignMonthStats),
       alignYearStats: pick('alignYearStats', d.alignYearStats),
+      combinePlaceAndDescription: pick(
+        'combinePlaceAndDescription',
+        d.combinePlaceAndDescription,
+      ),
     );
   }
 
